@@ -23,6 +23,31 @@ public class MenuScreen extends ScreenAdapter {
 
     private Texture backgroundTexture;
 
+    // Botao de estrela (poderes e armas)
+    private static final float TAMANHO_ESTRELA = 56;
+    private static final float MARGEM_DIREITA = 40;
+    private static final String[] DESENHO = {
+        "......#......",
+        ".....#o#.....",
+        ".....#o#.....",
+        "....#ooo#....",
+        "#####ooo#####",
+        "#ooooooooooo#",
+        ".##ooooooo##.",
+        "...#ooooo#...",
+        "...#ooooo#...",
+        "..#ooo#ooo#..",
+        "..#oo#.#oo#..",
+        ".#o##...##o#.",
+        ".##.......##."
+    };
+
+    private static final int MARGEM = 2; // espaco para o brilho
+    private Texture estrelaTexture;
+    private ImageButton botaoPoderes;
+    private Table tabelaMenu;
+    private TextButton botaoOpcoes;
+
     public MenuScreen(Main game) {
         this.game = game;
 
@@ -220,12 +245,123 @@ public class MenuScreen extends ScreenAdapter {
             }
         );
 
+        tabelaMenu = tabela;
+        botaoOpcoes = opcoes;
+        criarBotaoPoderes();
+    }
+
+    private void criarBotaoPoderes() {
+        estrelaTexture = criarEstrela();
+
+        // Mesmas cores dos outros botoes do menu
+        ImageButton.ImageButtonStyle estilo = new ImageButton.ImageButtonStyle();
+        TextButton.TextButtonStyle base = skin.get(TextButton.TextButtonStyle.class);
+        estilo.up = base.up;
+        estilo.over = base.over;
+        estilo.down = base.down;
+        estilo.imageUp = new TextureRegionDrawable(new TextureRegion(estrelaTexture));
+
+        botaoPoderes = new ImageButton(estilo);
+        botaoPoderes.setSize(TAMANHO_ESTRELA, TAMANHO_ESTRELA);
+        botaoPoderes.getImageCell().size(51); // 17 pixels x 3
+
+        botaoPoderes.addListener(
+            new com.badlogic.gdx.scenes.scene2d.utils
+                .ChangeListener() {
+
+                @Override
+                public void changed(
+                    ChangeEvent event,
+                    com.badlogic.gdx.scenes.scene2d.Actor actor
+                ) {
+                    game.setScreen(new PoderesScreen(
+                        game, MenuScreen.this, skin, backgroundTexture
+                    ));
+                }
+            }
+        );
+
+        stage.addActor(botaoPoderes);
+    }
+
+    // Gera por codigo a estrela pixelada com um brilho suave
+    private Texture criarEstrela() {
+        int lado = DESENHO.length + MARGEM * 2;
+
+        Pixmap pixmap = new Pixmap(lado, lado, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+
+        Color borda = new Color(0.95f, 0.62f, 0.12f, 1);
+        Color miolo = new Color(1f, 0.90f, 0.35f, 1);
+        Color brilhoForte = new Color(1f, 0.85f, 0.35f, 0.35f);
+        Color brilhoFraco = new Color(1f, 0.85f, 0.35f, 0.14f);
+
+        for (int y = 0; y < lado; y++) {
+            for (int x = 0; x < lado; x++) {
+                char pixel = pixelEm(x - MARGEM, y - MARGEM);
+
+                if (pixel == '#') {
+                    pixmap.setColor(borda);
+                } else if (pixel == 'o') {
+                    pixmap.setColor(miolo);
+                } else if (temVizinho(x - MARGEM, y - MARGEM, 1)) {
+                    pixmap.setColor(brilhoForte);
+                } else if (temVizinho(x - MARGEM, y - MARGEM, 2)) {
+                    pixmap.setColor(brilhoFraco);
+                } else {
+                    pixmap.setColor(Color.CLEAR);
+                }
+
+                pixmap.drawPixel(x, y);
+            }
+        }
+
+        Texture textura = new Texture(pixmap);
+        textura.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        pixmap.dispose();
+
+        return textura;
+    }
+
+    private char pixelEm(int x, int y) {
+        if (y < 0 || y >= DESENHO.length || x < 0 || x >= DESENHO[y].length()) {
+            return '.';
+        }
+
+        return DESENHO[y].charAt(x);
+    }
+
+    private boolean temVizinho(int x, int y, int distancia) {
+        for (int dy = -distancia; dy <= distancia; dy++) {
+            for (int dx = -distancia; dx <= distancia; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) <= distancia
+                    && pixelEm(x + dx, y + dy) != '.') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Lado direito, no meio do espaco entre o botao OPCOES e o fim da tela
+    private void posicionarBotaoPoderes() {
+        tabelaMenu.validate();
+
+        float y = (botaoOpcoes.getY() - TAMANHO_ESTRELA) / 2;
+
+        botaoPoderes.setPosition(
+            Math.round(stage.getWidth() - TAMANHO_ESTRELA - MARGEM_DIREITA),
+            Math.round(Math.max(0, y))
+        );
     }
 
     @Override
     public void show() {
         // Permite que o Stage receba os cliques
         Gdx.input.setInputProcessor(stage);
+
+
     }
 
     @Override
@@ -246,6 +382,7 @@ public class MenuScreen extends ScreenAdapter {
         stage.getViewport().update(
             width, height, true
         );
+        posicionarBotaoPoderes();
     }
 
     // Liberacão de recursos ao sair
@@ -254,5 +391,6 @@ public class MenuScreen extends ScreenAdapter {
         stage.dispose();
         skin.dispose();
         backgroundTexture.dispose();
+        estrelaTexture.dispose();
     }
 }
