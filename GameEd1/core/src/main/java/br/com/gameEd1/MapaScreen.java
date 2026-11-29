@@ -228,8 +228,10 @@ public class MapaScreen extends ScreenAdapter {
     public void render(float delta) {
         moverMago(delta);
 
+        // aqui a unica mudança foi que antes ele so pega a fase inicial agora ele pegue a fase que escolher no nó
         if (abrirFase) {
-            game.setScreen(new Fase());
+            //game.setScreen(new Fase(fases.getAtual(), game.getInventario()));
+            game.setScreen(new Fase(game, fases.getAtual()));
             return;
         }
 

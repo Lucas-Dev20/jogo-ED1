@@ -21,6 +21,9 @@ gradle-app.setting
 hs_err_pid*
 .attach_pid*
 
+# Saves do jogo
+saves/
+
 ## Android:
 /android/libs/armeabi-v7a/
 /android/libs/arm64-v8a/

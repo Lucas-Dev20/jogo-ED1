@@ -66,7 +66,7 @@ public class MenuScreen extends ScreenAdapter {
         criarMenu();
     }
 
-    private Skin criarSkin() {
+    static Skin criarSkin() {
         Skin skin = new Skin();
 
         // Fonte padrão
@@ -124,7 +124,7 @@ public class MenuScreen extends ScreenAdapter {
         return skin;
     }
 
-    private Texture criarTextura(Color cor) {
+    static Texture criarTextura(Color cor) {
         Pixmap pixmap = new Pixmap(
             1, 1, Pixmap.Format.RGBA8888
         );
@@ -176,9 +176,8 @@ public class MenuScreen extends ScreenAdapter {
                     com.badlogic.gdx.scenes.scene2d.Actor actor
                 ) {
 
-                    // Abre o mapa de fases
-                    game.setScreen(new MapaScreen(game));
-
+                    // Abre a tela de slots de save
+                    game.setScreen(new TelaDeSlots(game));
                 }
             }
         );
@@ -383,6 +382,11 @@ public class MenuScreen extends ScreenAdapter {
             width, height, true
         );
         posicionarBotaoPoderes();
+    }
+
+    @Override
+    public void hide() {
+        Gdx.app.postRunnable(this::dispose);   // libera depois da troca de tela
     }
 
     // Liberacão de recursos ao sair
