@@ -1,6 +1,6 @@
 package br.com.gameEd1;
 
-/** Pontos de vida com tempo de invencibilidade depois de levar dano (usada pelo mago e pelos inimigos). */
+/** ´pontos de vida com tempo de invencibilidade depois de levar dano */
 public class Vida {
 
     private final int maxima;
@@ -25,7 +25,7 @@ public class Vida {
         }
     }
 
-    /** Tira vida. Devolve true se o dano foi aplicado (false se morto, invencível ou dano <= 0). */
+    /** devolve true se o dano foi aplicado (false se morto, invencível ou dano <= 0) */
     public boolean receberDano(int dano) {
         if (dano <= 0 || estaMorto() || estaInvencivel()) {
             return false;
@@ -35,6 +35,7 @@ public class Vida {
         return true;
     }
 
+    /** ainda não disponivel*/
     public void curar(int quantidade) {
         if (quantidade > 0 && !estaMorto()) {
             atual = Math.min(maxima, atual + quantidade);

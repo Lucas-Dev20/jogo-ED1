@@ -19,6 +19,7 @@ public class Inimigo {
     private float velocidadeY = 0;
     private int direcao = 1;
     private boolean noChao = false;
+    private float tempoAnimacao = 0;  // tempo da animação de andar
 
     private float empurrao = 0;       // velocidade extra de quem levou golpe
     private float tempoFlash = 0;     // fica branco por um instante ao levar dano
@@ -36,6 +37,7 @@ public class Inimigo {
     public void atualizar(float delta, MapaColisao colisao) {
 
         if (tempoFlash > 0) tempoFlash -= delta;
+        tempoAnimacao += delta;
 
         // ---------- horizontal ----------
         float dx = (direcao * VELOCIDADE + empurrao) * delta;
@@ -100,4 +102,6 @@ public class Inimigo {
     public float getY()            { return y; }
     public float getLargura()      { return largura; }
     public float getAltura()       { return altura; }
+    public int getDirecao()           { return direcao; }
+    public float getTempoAnimacao()   { return tempoAnimacao; }
 }

@@ -1,6 +1,5 @@
 package br.com.gameEd1;
 
-// 1. IMPORTS
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
@@ -35,6 +34,10 @@ public class Fase extends ScreenAdapter {
     // Camera
     private static final float VIEW_LARGURA = 1280;   // o que aparece na tela
     private static final float VIEW_ALTURA = 720;
+
+    // Topo da água do mapa
+    // Se os pés do mago ficam abaixo disso, ele caiu no buraco.
+    private static final float ALTURA_DO_BURACO = 52f;
     private OrthographicCamera camera;
     private Viewport viewport;
 
@@ -252,9 +255,19 @@ public class Fase extends ScreenAdapter {
 
         // vida, armas e inimigos de teste (caem no chão sozinhos)
         combate = new Combate(colisao, texPixel, escalaTela);
-        combate.adicionarInimigo(1200, 400);
-        combate.adicionarInimigo(1700, 400);
-        combate.adicionarInimigo(2300, 400);
+        // inimigos de teste, espalhados pelos trechos de chão plano (x, altura do chão)
+        combate.adicionarInimigo(1200, 192);
+        combate.adicionarInimigo(1700, 192);
+        combate.adicionarInimigo(2300, 192);
+        combate.adicionarInimigo(4200, 192);
+        combate.adicionarInimigo(4600, 192);
+        combate.adicionarInimigo(5200, 192);
+        combate.adicionarInimigo(8050, 288);   // trecho mais alto
+        combate.adicionarInimigo(8700, 192);
+        combate.adicionarInimigo(9150, 192);
+        combate.adicionarInimigo(9500, 128);   // trecho mais baixo
+        combate.adicionarInimigo(11150, 192);
+        combate.adicionarInimigo(13450, 352);  // perto do fim do mapa
 
         // esses aqui é só pra iniciarmos com 1 poder
         inventario.empilhar(new Poder(Poder.Tipo.TELEPORTE, 1));   // TEMPORÁRIO
@@ -529,12 +542,15 @@ public class Fase extends ScreenAdapter {
         combate.atualizar(delta, magoX, magoY, olhandoDireita,
             hitLargura, hitAltura, movendo);
 
-        // caiu no buraco ou ficou sem vida: renasce no início da fase
-        if (magoY < -150 || combate.getVida().estaMorto()) {
-            magoX = 382;
-            magoY = 192;
-            velocidadeY = 0;
-            combate.renascer();
+        // caiu no buraco: morte instantânea (não importa quanta vida ainda tinha)
+        if (magoY < ALTURA_DO_BURACO) {
+            combate.getVida().matar();
+        }
+
+        // ficou sem vida (dano ou queda): mostra a tela de GAME OVER
+        if (combate.getVida().estaMorto()) {
+            game.setScreen(new GameOverScreen(game, no));
+            return movendo;
         }
 
         return movendo;

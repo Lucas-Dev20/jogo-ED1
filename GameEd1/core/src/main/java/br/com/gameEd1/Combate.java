@@ -39,6 +39,7 @@ public class Combate {
     private final TextureRegion[][] quadros = new TextureRegion[4][COLUNAS];
     private final TextureRegion regiaoFlecha;
     private final BitmapFont fonte = new BitmapFont();
+    private final InimigoSprites spritesInimigo;
 
     // ---------- estado do mago ----------
     private final Vida vidaMago = new Vida(VIDA_MAXIMA_MAGO, TEMPO_INVENCIVEL);
@@ -83,6 +84,7 @@ public class Combate {
 
         texFlecha = new Texture("sprites/flecha.png");
         regiaoFlecha = new TextureRegion(texFlecha);
+        spritesInimigo = new InimigoSprites();
 
         fonte.getData().setScale(1.3f);
 
@@ -311,9 +313,22 @@ public class Combate {
             float x = inimigo.getX(), y = inimigo.getY();
             float l = inimigo.getLargura(), a = inimigo.getAltura();
 
-            if (inimigo.estaPiscando()) batch.setColor(1f, 1f, 1f, 1f);
-            else                        batch.setColor(0.75f, 0.15f, 0.2f, 1f);
-            batch.draw(texPixel, x, y, l, a);
+            // quadro de andar, com os pés na base da hitbox e centrado nela
+            TextureRegion quadro = spritesInimigo.getMovendo().getKeyFrame(inimigo.getTempoAnimacao());
+            float largura = quadro.getRegionWidth() * spritesInimigo.getEscalaTela();
+            float altura = quadro.getRegionHeight() * spritesInimigo.getEscalaTela();
+            float centroX = x + l / 2;
+
+            // fica avermelhado por um instante ao levar dano
+            if (inimigo.estaPiscando()) batch.setColor(1f, 0.35f, 0.35f, 1f);
+            else                        batch.setColor(Color.WHITE);
+
+            if (inimigo.getDirecao() > 0) {
+                batch.draw(quadro, centroX - largura / 2, y, largura, altura);
+            } else {
+                // largura negativa = espelhado
+                batch.draw(quadro, centroX + largura / 2, y, -largura, altura);
+            }
 
             // barrinha de vida
             batch.setColor(0f, 0f, 0f, 0.8f);
@@ -359,5 +374,6 @@ public class Combate {
         folha.dispose();
         texFlecha.dispose();
         fonte.dispose();
+        spritesInimigo.dispose();
     }
 }

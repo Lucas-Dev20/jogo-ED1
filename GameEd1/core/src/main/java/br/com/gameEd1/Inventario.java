@@ -1,6 +1,6 @@
 package br.com.gameEd1;
 
-/** Pilha de tamanho fixo (LIFO) que guarda qualquer tipo de item (Generic) */
+/** Vetor que implementa Pilha de tamanho fixo (LIFO) que guarda qualquer tipo de item (Generic) */
 public class Inventario<T> {
 
     private final Object[] itens;

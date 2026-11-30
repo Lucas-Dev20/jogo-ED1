@@ -54,7 +54,7 @@ public class InimigoSprites {
 
     public InimigoSprites() {
 
-        Pixmap original = new Pixmap(Gdx.files.internal("sprites/inimigo.jpg"));
+        Pixmap original = new Pixmap(Gdx.files.internal("sprites/inimigo.jpeg"));
         Pixmap pixmap = new Pixmap(original.getWidth(), original.getHeight(), Pixmap.Format.RGBA8888);
         pixmap.drawPixmap(original, 0, 0);
         original.dispose();

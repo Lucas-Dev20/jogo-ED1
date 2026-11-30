@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/** Tela com os slots de save: vazio cria um jogo novo, ocupado carrega, APAGAR remove. */
+/** tela com os slots de save vazio cria um jogo novo, ocupado carrega, APAGAR remove. */
 public class TelaDeSlots extends ScreenAdapter {
 
     private static final DateTimeFormatter FORMATO_DATA =

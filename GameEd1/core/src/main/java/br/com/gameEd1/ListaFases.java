@@ -1,6 +1,6 @@
 package br.com.gameEd1;
 
-/** Lista duplamente encadeada feita à mão. */
+/** Lista duplamente encadeada */
 public class ListaFases {
 
     private NoFase primeiro;

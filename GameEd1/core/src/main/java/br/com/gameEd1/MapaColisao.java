@@ -7,17 +7,19 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.math.Rectangle;
 
 /**
- * Matriz de colisão do mapa.
- *   0 = livre
- *   1 = sólido
- *
- * grade[linha][coluna]  ->  linha 0 é o TOPO do mapa (igual ao que o Tiled mostra).
- * O mundo do libGDX tem o Y subindo, então todas as conversões ficam aqui dentro.
+ Matriz de colisão do mapa:
+    0 = livre
+    1 = sólido
  */
 public class MapaColisao {
 
     public static final int LIVRE = 0;
     public static final int SOLIDO = 1;
+
+    // Plataforma com menos tiles livres que isso entre ela e o chão não ganha colisão:
+    // o mago tem 72 px (3 tiles) de altura, então ela fecharia a passagem no chão.
+    // Use 0 para que TODAS as plataformas sejam sólidas.
+    private static final int FOLGA_MINIMA_TILES = 3;
 
     private final int[][] grade;
     private final int colunas;
@@ -37,6 +39,11 @@ public class MapaColisao {
         grade = new int[linhas][colunas];   // começa tudo 0 (livre)
 
         preencherPelosObjetos(mapa, tileLargura, tileAltura);
+
+        // plataformas (tábuas, cogumelos...): sólidaa
+        // As móveis ficam paradas onde o mapa as desenha (n se move ainda)
+        preencherPlataformas(mapa, "plataformas_one_way", tileLargura, tileAltura);
+        preencherPlataformas(mapa, "plataformas_moveis", tileLargura, tileAltura);
     }
 
     // Lê a camada de objetos "colisoes" do Tiled e marca 1 em cada tile coberto
@@ -73,6 +80,80 @@ public class MapaColisao {
                 }
             }
         }
+    }
+
+    // Lê um grupo de plataformas do Tiled e marca 1 nos tiles de cada uma
+    // (mesma conversão do grupo "colisoes"). Se o mapa não tem o grupo, não faz nada.
+    // Percorre todas as camadas com esse nome porque o mapa tem uma camada de tiles e
+    // um grupo de objetos chamados "plataformas_moveis" (só o grupo tem objetos).
+    private void preencherPlataformas(TiledMap mapa, String nomeCamada, int tw, int th) {
+
+        for (MapLayer camada : mapa.getLayers()) {
+
+            if (!nomeCamada.equals(camada.getName())) continue;
+
+            for (MapObject obj : camada.getObjects()) {
+
+                if (!(obj instanceof RectangleMapObject)) continue;
+
+                Rectangle r = ((RectangleMapObject) obj).getRectangle();
+
+                int colIni = (int) Math.floor(r.x / tw);
+                int colFim = (int) Math.ceil((r.x + r.width) / tw) - 1;
+
+                int baixoIni = (int) Math.floor(r.y / th);                // contado de baixo
+                int baixoFim = (int) Math.ceil((r.y + r.height) / th) - 1;
+
+                // baixa demais para o mago passar por baixo: fica sem colisão
+                if (!temFolgaParaPassar(colIni, colFim, baixoIni)) continue;
+
+                for (int b = baixoIni; b <= baixoFim; b++) {
+
+                    int linha = linhas - 1 - b;   // converte "de baixo" para "de cima"
+
+                    for (int c = colIni; c <= colFim; c++) {
+
+                        if (linha >= 0 && linha < linhas && c >= 0 && c < colunas) {
+                            grade[linha][c] = SOLIDO;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // O mago consegue passar por baixo da plataforma (em todas as colunas dela)?
+    private boolean temFolgaParaPassar(int colIni, int colFim, int baixo) {
+
+        for (int c = colIni; c <= colFim; c++) {
+
+            if (c < 0 || c >= colunas) continue;
+
+            int livres = tilesLivresAbaixo(c, baixo);
+
+            // -1 = não há chão embaixo (buraco): não atrapalha o caminho
+            if (livres >= 0 && livres < FOLGA_MINIMA_TILES) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Quantos tiles livres existem abaixo de "baixo" até o próximo sólido (-1 = nenhum)
+    private int tilesLivresAbaixo(int coluna, int baixo) {
+
+        int livres = 0;
+
+        for (int b = baixo - 1; b >= 0; b--) {
+
+            int linha = linhas - 1 - b;
+
+            if (linha >= 0 && linha < linhas && grade[linha][coluna] == SOLIDO) {
+                return livres;
+            }
+            livres++;
+        }
+        return -1;
     }
 
     // Consulta direta na matriz (linha 0 = topo)

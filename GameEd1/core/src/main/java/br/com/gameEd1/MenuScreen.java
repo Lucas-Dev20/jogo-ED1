@@ -160,7 +160,7 @@ public class MenuScreen extends ScreenAdapter {
 
         // Título
         Label titulo = new Label(
-            "MEU JOGO",
+            "O MAGO",
             skin
         );
 
