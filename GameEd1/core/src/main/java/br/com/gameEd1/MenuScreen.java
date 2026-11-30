@@ -48,6 +48,9 @@ public class MenuScreen extends ScreenAdapter {
     private Table tabelaMenu;
     private TextButton botaoOpcoes;
 
+    // true enquanto a PoderesScreen usa a skin e o fundo deste menu
+    private boolean mantemRecursos = false;
+
     public MenuScreen(Main game) {
         this.game = game;
 
@@ -273,6 +276,7 @@ public class MenuScreen extends ScreenAdapter {
                     ChangeEvent event,
                     com.badlogic.gdx.scenes.scene2d.Actor actor
                 ) {
+                    mantemRecursos = true; // a PoderesScreen vai usar a skin e o fundo deste menu
                     game.setScreen(new PoderesScreen(
                         game, MenuScreen.this, skin, backgroundTexture
                     ));
@@ -359,8 +363,7 @@ public class MenuScreen extends ScreenAdapter {
     public void show() {
         // Permite que o Stage receba os cliques
         Gdx.input.setInputProcessor(stage);
-
-
+        mantemRecursos = false; // voltou para o menu, o próximo hide() pode descartar de novo
     }
 
     @Override
@@ -386,7 +389,10 @@ public class MenuScreen extends ScreenAdapter {
 
     @Override
     public void hide() {
-        Gdx.app.postRunnable(this::dispose);   // libera depois da troca de tela
+        // Se a PoderesScreen está usando a skin e o fundo, não descarta agora
+        if (!mantemRecursos) {
+            Gdx.app.postRunnable(this::dispose);   // libera depois da troca de tela
+        }
     }
 
     // Liberacão de recursos ao sair

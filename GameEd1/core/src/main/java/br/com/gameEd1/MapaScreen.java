@@ -180,8 +180,9 @@ public class MapaScreen extends ScreenAdapter {
     }
 
     private void selecionar() {
+        // liberadas: Casa do Mago (id 1) e Floresta (id 2)
         if (fases.getAtual() == fases.getPrimeiro()) {
-            abrirFase = true;                       // troca de tela no render
+           abrirFase = true;                       // troca de tela no render
         } else {
             tempoMensagem = TEMPO_MENSAGEM;
         }

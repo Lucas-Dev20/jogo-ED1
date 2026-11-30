@@ -16,7 +16,6 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.maps.tiled.TiledMap;
-import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -26,13 +25,12 @@ import com.badlogic.gdx.math.Vector2;
 import java.io.IOException;
 
 public class Fase extends ScreenAdapter {
-    private static final float MUNDO_LARGURA = 2592; // 81 colunas x 16 px antes: 3200;
     private static final String CAMINHO_MAPA = "mapas/casaMago.tmx";
     private static final float ESCALA_MAPA = 2f;       // 1 tile de 16 px vira 32 px na tela
 
     private TiledMap mapa;
     private OrthogonalTiledMapRenderer rendererMapa;
-    private TiledMapTileLayer camadaAbaixo, camadaBase, camadaAcima;
+    private float mundoLargura, mundoAltura;   // calculados pelo tamanho do mapa
 
     // Camera
     private static final float VIEW_LARGURA = 1280;   // o que aparece na tela
@@ -85,8 +83,8 @@ public class Fase extends ScreenAdapter {
     private boolean lancandoPoder = false;
 
     // Posição do MAGO (magoX = lado esquerdo da hitbox, magoY = pés)
-    private float magoX = 100;
-    private float magoY = 64;
+    private float magoX = 382;   // em frente à casa
+    private float magoY = 192;
 
     // Hitbox do MAGO
     private final float hitLargura = 36;
@@ -137,6 +135,10 @@ public class Fase extends ScreenAdapter {
     private float tempoIcones = 0;              // anima os sprites dos slots
     private Texture texPixel;                   // quadradinho branco para desenhar os slots
 
+    // Colisão (matriz 0/1) e combate (vida, armas, inimigos)
+    private MapaColisao colisao;
+    private Combate combate;
+
 
     // ---------- ÍCONE DO TELETRANSPORTE (sai do baú) ----------
     private Texture teleporteSheet;
@@ -155,8 +157,8 @@ public class Fase extends ScreenAdapter {
     // Posição e tamanho do baú
     // bauY = 64 -> baú no chão (abre pulando em cima).
     // Para abrir por baixo, deixe o baú flutuando, ex: bauY = 150.
-    private float bauX = 460;
-    private float bauY = 40;
+    private float bauX = 640;
+    private float bauY = 192;
     private final float bauLargura = 64;
     private final float bauAltura = 64;
 
@@ -195,9 +197,11 @@ public class Fase extends ScreenAdapter {
         // carregamento do mapa e suas camadaas
         mapa = new TmxMapLoader().load(CAMINHO_MAPA);
         rendererMapa = new OrthogonalTiledMapRenderer(mapa, ESCALA_MAPA, batch);
-        camadaAcima  = (TiledMapTileLayer) mapa.getLayers().get("Acima");
-        camadaBase   = (TiledMapTileLayer) mapa.getLayers().get("Base");
-        camadaAbaixo = (TiledMapTileLayer) mapa.getLayers().get("Abaixo");
+        mundoLargura = mapa.getProperties().get("width", Integer.class) * 16 * ESCALA_MAPA;
+        mundoAltura = mapa.getProperties().get("height", Integer.class) * 16 * ESCALA_MAPA;
+
+        // matriz de colisão: 0 = livre, 1 = sólido (lida da camada "colisoes" do Tiled)
+        colisao = new MapaColisao(mapa, ESCALA_MAPA);
 
         // ---------- MAGO ----------
         carregarMago();
@@ -245,6 +249,12 @@ public class Fase extends ScreenAdapter {
         texBolinha = criarTexturaBolinha();
 
         texPixel = criarTexturaPixel();
+
+        // vida, armas e inimigos de teste (caem no chão sozinhos)
+        combate = new Combate(colisao, texPixel, escalaTela);
+        combate.adicionarInimigo(1200, 400);
+        combate.adicionarInimigo(1700, 400);
+        combate.adicionarInimigo(2300, 400);
 
         // esses aqui é só pra iniciarmos com 1 poder
         inventario.empilhar(new Poder(Poder.Tipo.TELEPORTE, 1));   // TEMPORÁRIO
@@ -346,15 +356,15 @@ public class Fase extends ScreenAdapter {
         viewport.apply();
         batch.setProjectionMatrix(camera.combined);
         rendererMapa.setView(camera);
+
+        // desenha todas as camadas do mapa e as animações
+        // (render() abre e fecha o batch sozinho, por isso vem antes do begin)
+        rendererMapa.render();
+
         batch.begin();
 
-        // desenhar
         float esquerda = camera.position.x - VIEW_LARGURA / 2;
-        batch.draw(background, esquerda, 0, VIEW_LARGURA, VIEW_ALTURA);
-
-        rendererMapa.renderTileLayer(camadaBase);
-        rendererMapa.renderTileLayer(camadaAcima);
-        rendererMapa.renderTileLayer(camadaAbaixo);
+        float baixo = camera.position.y - VIEW_ALTURA / 2;
 
         // Desenhar o baú
         batch.draw(quadroBau, bauX, bauY, bauLargura, bauAltura);
@@ -364,8 +374,11 @@ public class Fase extends ScreenAdapter {
             batch.draw(animacaoItem.getKeyFrame(tempoItem), itemX(), itemY(), itemTam, itemTam);
         }
 
+        // Desenhar inimigos e flechas
+        combate.desenharMundo(batch);
+
         // Desenhar o MAGO (null = invisível, enquanto escolhe onde aparecer)
-        if (quadroMago != null) {
+        if (quadroMago != null && combate.deveDesenharMago()) {
             desenharMago(quadroMago);
         }
 
@@ -380,10 +393,13 @@ public class Fase extends ScreenAdapter {
         for (int i = 0; i < cargasHud; i++) {
             batch.draw(texBolinha,
                 esquerda + 20 + i * 28,
-                VIEW_ALTURA - 44,
+                baixo + VIEW_ALTURA - 44,
                 22, 22
             );
         }
+
+        // barra de vida e arma atual
+        combate.desenharHud(batch, esquerda + 20, baixo + VIEW_ALTURA - 90);
 
         //desenha o invetario
         if (inventarioAberto) {
@@ -410,7 +426,7 @@ public class Fase extends ScreenAdapter {
         boolean movendo = false;
 
         // TECLA X: usa o poder do TOPO da pilha, ou so a animação se não houver
-        if (Gdx.input.isKeyJustPressed(Input.Keys.X) && !lancandoPoder) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.X) && !lancandoPoder && !combate.estaAtacando()) {
 
             Poder topo = inventario.topo();
 
@@ -429,7 +445,7 @@ public class Fase extends ScreenAdapter {
         }
 
         // Andar (o mago fica parado enquanto lança o poder)
-        if (!lancandoPoder) {
+        if (!lancandoPoder && !combate.estaAtacando()) {
 
             // Andar para direita
             if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
@@ -452,56 +468,53 @@ public class Fase extends ScreenAdapter {
             }
         }
 
-        // não deixa o mago sair do mundo
-        magoX = Math.max(0, Math.min(MUNDO_LARGURA - hitLargura, magoX));
+        // ---------- EMPURRÃO (quando leva dano de um inimigo) ----------
+        magoX += combate.pegarEmpurrao(delta);
 
-        // Colisão lateral com o baú: ele é sólido
-        if (colideComBau()) {
-            magoX = magoXAnterior;
+        // ---------- COLISÃO HORIZONTAL (matriz) ----------
+        if (colisao.colide(magoX, magoY, hitLargura, hitAltura)) {
+            magoX = magoXAnterior;   // bateu na parede: desfaz o passo
         }
 
-        // PULAR COM A TECLA ESPAÇO
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) && estaNoChao && !lancandoPoder) {
+        // ---------- PULO (ESPAÇO ou seta para cima) ----------
+        boolean pediuPulo = Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+            || Gdx.input.isKeyJustPressed(Input.Keys.UP);
 
+        if (pediuPulo && estaNoChao && !lancandoPoder && !combate.estaAtacando()) {
             velocidadeY = velocidadePulo;
-
-            estaNoChao = false;
         }
 
-        // APLICAR GRAVIDADE
-        velocidadeY -= gravidade * delta;
-        magoY += velocidadeY * delta;
+        // ---------- GRAVIDADE + COLISÃO VERTICAL (matriz) ----------
+        float dt = Math.min(delta, 1f / 30f);        // evita atravessar o chão se o jogo travar
+        velocidadeY -= gravidade * dt;
+        velocidadeY = Math.max(velocidadeY, -700f);  // velocidade máxima de queda
+
+        magoY += velocidadeY * dt;
         estaNoChao = false;
 
-        // VERIFICAR SE O MAGO CHEGOU AO CHÃO
-        //(obs estava em 64, mudei pra adaptar ele ao mapa atual)
-        if (magoY <= 40) {
+        if (colisao.colide(magoX, magoY, hitLargura, hitAltura)) {
 
-            magoY = 40;
+            float tile = colisao.getTamTile();
 
+            if (velocidadeY <= 0) {
+                // caindo: pousa em cima do tile
+                int linhaDeBaixo = (int) Math.floor(magoY / tile);
+                magoY = (linhaDeBaixo + 1) * tile;
+                estaNoChao = true;
+            } else {
+                // subindo: bateu a cabeça no teto
+                int linhaDeBaixo = (int) Math.floor((magoY + hitAltura) / tile);
+                magoY = linhaDeBaixo * tile - hitAltura;
+            }
             velocidadeY = 0;
-
-            estaNoChao = true;
         }
 
-        // Colisão vertical com o baú
+        // não sai do mundo pelos lados
+        magoX = Math.max(0, Math.min(mundoLargura - hitLargura, magoX));
+
+        // encostar no baú abre
         if (colideComBau()) {
-
-            float topoBau = bauY + bauAltura;
-
-            if (velocidadeY > 0 && magoYAnterior + hitAltura <= bauY) {
-                // Veio de BAIXO e bateu a cabeça no baú
-                magoY = bauY - hitAltura;
-                velocidadeY = 0;
-                abrirBau();
-
-            } else if (velocidadeY <= 0 && magoYAnterior >= topoBau) {
-                // Veio de CIMA e pousou no baú
-                magoY = topoBau;
-                velocidadeY = 0;
-                estaNoChao = true;
-                abrirBau();
-            }
+            abrirBau();
         }
 
         // Acabou de pousar: toca os quadros de pouso por um instante
@@ -510,6 +523,18 @@ public class Fase extends ScreenAdapter {
         }
         if (tempoPouso > 0) {
             tempoPouso -= delta;
+        }
+
+        // ---------- COMBATE: vida, ataques, inimigos, flechas ----------
+        combate.atualizar(delta, magoX, magoY, olhandoDireita,
+            hitLargura, hitAltura, movendo);
+
+        // caiu no buraco ou ficou sem vida: renasce no início da fase
+        if (magoY < -150 || combate.getVida().estaMorto()) {
+            magoX = 382;
+            magoY = 192;
+            velocidadeY = 0;
+            combate.renascer();
         }
 
         return movendo;
@@ -531,6 +556,12 @@ public class Fase extends ScreenAdapter {
 
             default:
                 break;
+        }
+
+        // com arma equipada (ou atacando) usa os quadros da folha mago_armas.png
+        TextureRegion quadroArma = combate.quadroDoMago(movendo, estaNoChao);
+        if (quadroArma != null) {
+            return quadroArma;
         }
 
         if (lancandoPoder) {
@@ -617,8 +648,8 @@ public class Fase extends ScreenAdapter {
 
         // a luz nunca passa do chão nem sai da tela
         float metade = hitLargura / 2;
-        cursorX = Math.max(metade, Math.min(MUNDO_LARGURA - metade, cursorX));
-        cursorY = Math.max(64, Math.min(VIEW_ALTURA - hitAltura, cursorY));
+        cursorX = Math.max(metade, Math.min(mundoLargura - metade, cursorX));
+        cursorY = Math.max(0, Math.min(mundoAltura - hitAltura, cursorY));
 
         // Segundo X: o mago aparece onde está a luz
         if (Gdx.input.isKeyJustPressed(Input.Keys.X)) {
@@ -628,17 +659,17 @@ public class Fase extends ScreenAdapter {
 
     private void confirmarTeleporte() {
 
+        // não deixa aparecer dentro de uma parede
+        if (colisao.colide(cursorX - hitLargura / 2, cursorY, hitLargura, hitAltura)) {
+            return;
+        }
+
         magoX = cursorX - hitLargura / 2;
         magoY = cursorY;
 
-        // Se a luz estava dentro do baú, o mago aparece em cima dele
-        if (colideComBau()) {
-            magoY = bauY + bauAltura;
-        }
-
         velocidadeY = 0;
 
-        estaNoChao = magoY <= 64;
+        estaNoChao = true;
 
         estadoTP = EstadoTeleporte.APARECENDO;
 
@@ -851,7 +882,7 @@ public class Fase extends ScreenAdapter {
     }
 
     // Torna transparente o fundo branco que está ligado às bordas da imagem
-    private void removerFundoBranco(Pixmap p) {
+    static void removerFundoBranco(Pixmap p) {
 
         int w = p.getWidth();
         int h = p.getHeight();
@@ -889,7 +920,7 @@ public class Fase extends ScreenAdapter {
         }
     }
 
-    private int empilhar(Pixmap p, boolean[] marcado, int[] pilha, int topo, int x, int y) {
+    static int empilhar(Pixmap p, boolean[] marcado, int[] pilha, int topo, int x, int y) {
 
         if (x < 0 || y < 0 || x >= p.getWidth() || y >= p.getHeight()) return topo;
 
@@ -1011,7 +1042,7 @@ public class Fase extends ScreenAdapter {
 
         int capacidade = inventario.capacidade();
         float alturaTotal = capacidade * SLOT_TAM + (capacidade - 1) * SLOT_ESPACO;
-        float baseY = (VIEW_ALTURA - alturaTotal) / 2;
+        float baseY = camera.position.y - alturaTotal / 2;
         float x = esquerda + SLOT_MARGEM;
 
         for (int i = 0; i < capacidade; i++) {
@@ -1081,7 +1112,11 @@ public class Fase extends ScreenAdapter {
 
         float metade = VIEW_LARGURA / 2;
 
-        camera.position.x = Math.max(metade, Math.min(MUNDO_LARGURA - metade, alvo));
+        camera.position.x = Math.max(metade, Math.min(mundoLargura - metade, alvo));
+
+        float alvoY = (estadoTP == EstadoTeleporte.ESCOLHENDO) ? cursorY : magoY;
+        float metadeY = VIEW_ALTURA / 2;
+        camera.position.y = Math.max(metadeY, Math.min(mundoAltura - metadeY, alvoY));
         camera.update();
     }
 
@@ -1106,7 +1141,7 @@ public class Fase extends ScreenAdapter {
     private float topoMenuPausa() {
         float total = OPCOES_PAUSA.length * BOTAO_ALTURA
             + (OPCOES_PAUSA.length - 1) * BOTAO_ESPACO;
-        return (VIEW_ALTURA + total) / 2;
+        return camera.position.y + total / 2;
     }
 
     private float botaoX() {
@@ -1175,7 +1210,8 @@ public class Fase extends ScreenAdapter {
 
         // escurece o jogo parado
         batch.setColor(0, 0, 0, 0.6f);
-        batch.draw(texPixel, esquerda, 0, VIEW_LARGURA, VIEW_ALTURA);
+        batch.draw(texPixel, esquerda, camera.position.y - VIEW_ALTURA / 2,
+            VIEW_LARGURA, VIEW_ALTURA);
         batch.setColor(Color.WHITE);
 
         // título
@@ -1249,5 +1285,7 @@ public class Fase extends ScreenAdapter {
         texPixel.dispose();
 
         fontePausa.dispose();
+
+        combate.dispose();
     }
 }
